@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Frequency</title>
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;500;600&family=Playfair+Display:italic,wght@600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <div id="particles-js"></div>
+
+    <div id="lock-screen">
+        <div class="lock-card glass">
+            <h2>The Secret Key</h2>
+            <input type="password" id="passInput" placeholder=">_">
+            <button class="unlock-btn" onclick="unlock()">Authenticate</button>
+        </div>
+    </div>
+
+    <div id="main-content" style="display: none;">
+        <div class="main-layout">
+            
+            <div class="content-column">
+                <header>
+                    <h1 class="dreamy-title">Thinking of You</h1>
+                    <p class="dreamy-subtitle">// A melody for every shared moment</p>
+                </header>
+
+                <div class="message-section glass">
+                    <p class="section-label">> A FEW WORDS</p>
+                    <div class="personal-message">
+                        <p>I was thinking about how we started, and I realized every stage of us has a specific sound.</p>
+                        <p>Even though we haven't said the big words yet, I wanted to show you what I like about you. It’s the way you handle things, your unique energy, and how easily we just "clicked."</p>
+                    </div>
+                </div>
+
+                <div class="music-grid">
+                    <div class="music-card glass">
+                        <div class="card-header">
+                            <div class="accent-dot mist"></div>
+                            <h3>[01] FIRST COMM.</h3>
+                        </div>
+                        <p class="track-desc">When we first started talking.</p>
+                        <audio controls class="custom-player"><source src="assets/talking.mp3" type="audio/mpeg"></audio>
+                    </div>
+
+                    <div class="music-card glass">
+                        <div class="card-header">
+                            <div class="accent-dot blue"></div>
+                            <h3>[02] FIRST MEETING</h3>
+                        </div>
+                        <p class="track-desc">When we finally met.</p>
+                        <audio controls class="custom-player"><source src="assets/meeting.mp3" type="audio/mpeg"></audio>
+                    </div>
+
+                    <div class="music-card glass">
+                        <div class="card-header">
+                            <div class="accent-dot purple"></div>
+                            <h3>[03] THE PRESENT</h3>
+                        </div>
+                        <p class="track-desc">What I'm listening to right now.</p>
+                        <audio controls class="custom-player"><source src="assets/current.mp3" type="audio/mpeg"></audio>
+                    </div>
+
+                    <div class="music-card glass">
+                        <div class="card-header">
+                            <div class="accent-dot maroon"></div>
+                            <h3>[04] OUR HORIZON</h3>
+                        </div>
+                        <p class="track-desc">Where I hope we go next.</p>
+                        <audio controls class="custom-player"><source src="assets/future.mp3" type="audio/mpeg"></audio>
+                    </div>
+                </div>
+            </div>
+
+            <div class="character-side">
+                <img src="assets/3d-girl-brown.png" alt="Character" class="giant-character">
+                <div class="pp-watermark">PP</div>
+            </div>
+
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+    <script>
+        function unlock() {
+            const pass = document.getElementById('passInput').value;
+            if (pass.toLowerCase() === "mumbai") { 
+                document.getElementById('lock-screen').style.opacity = '0';
+                setTimeout(() => {
+                    document.getElementById('lock-screen').style.display = 'none';
+                    document.getElementById('main-content').style.display = 'block';
+                    initParticles(); 
+                }, 500);
+            } else {
+                alert("ACCESS DENIED");
+            }
+        }
+
+        function initParticles() {
+            particlesJS("particles-js", {
+                "particles": {
+                    "number": { "value": 40, "density": { "enable": true, "value_area": 800 } },
+                    "color": { "value": ["#a0f0d0", "#b085f0", "#a2d2ff"] },
+                    "shape": { "type": "circle" },
+                    "opacity": { "value": 0.2, "random": true },
+                    "size": { "value": 3, "random": true },
+                    "line_linked": { "enable": false },
+                    "move": { "enable": true, "speed": 0.4, "direction": "none", "random": true, "out_mode": "out" }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
