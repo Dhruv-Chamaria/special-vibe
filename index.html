@@ -1,117 +1,76 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Our Frequency</title>
-    <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@300;500;600&family=Playfair+Display:italic,wght@600&display=swap" rel="stylesheet">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Merry Christmas 🎄</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Quicksand:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
 </head>
 <body>
+<canvas id="snow"></canvas>
 
-    <div id="particles-js"></div>
+<!-- LOCKED -->
+<section id="locked" class="screen">
+  <div class="moon"></div>
+  <h1 id="lockedTitle"></h1>
+  <p id="lockedSub"></p>
+  <div id="countdown" aria-live="off">
+    <div><b id="cd-d">0</b><span>days</span></div>
+    <div><b id="cd-h">00</b><span>hours</span></div>
+    <div><b id="cd-m">00</b><span>mins</span></div>
+    <div><b id="cd-s">00</b><span>secs</span></div>
+  </div>
+  <div class="gift-teaser">🎁</div>
+</section>
 
-    <div id="lock-screen">
-        <div class="lock-card glass">
-            <h2>The Secret Key</h2>
-            <input type="password" id="passInput" placeholder=">_">
-            <button class="unlock-btn" onclick="unlock()">Authenticate</button>
-        </div>
+<!-- UNLOCKED -->
+<main id="main" class="screen hidden">
+  <header>
+    <h1 id="greeting">Merry Christmas</h1>
+    <p id="hint">Tap a gift for her to open · drag to look around</p>
+    <p id="counter"><span id="openedCount">0</span> of 25 opened</p>
+  </header>
+
+  <canvas id="scene"></canvas>
+
+  <button id="finaleBtn" class="hidden">Read my message 💌</button>
+</main>
+
+<!-- GIFT MODAL -->
+<div id="modal" class="hidden">
+  <div class="card hidden" id="card">
+    <div class="cardrow">
+      <div class="polaroid"><img id="cardImg" alt=""><div id="cardPlaceholder" class="ph hidden">💖</div></div>
+      <div class="say">
+        <div class="who" id="cardWho"></div>
+        <h2 id="cardTitle"></h2>
+        <p id="cardMsg"><span id="msgShown"></span><span id="msgRest"></span></p>
+      </div>
     </div>
-
-    <div id="main-content" style="display: none;">
-        <div class="main-layout">
-            
-            <div class="content-column">
-                <header>
-                    <h1 class="dreamy-title">Thinking of You</h1>
-                    <p class="dreamy-subtitle">// A melody for every shared moment</p>
-                </header>
-
-                <div class="message-section glass">
-                    <p class="section-label">> A FEW WORDS</p>
-                    <div class="personal-message">
-                        <p>I was thinking about how we started, and I realized every stage of us has a specific sound.</p>
-                        <p>Even though we haven't said the big words yet, I wanted to show you what I like about you. It’s the way you handle things, your unique energy, and how easily we just "clicked."</p>
-                    </div>
-                </div>
-
-                <div class="music-grid">
-                    <div class="music-card glass">
-                        <div class="card-header">
-                            <div class="accent-dot mist"></div>
-                            <h3>[01] FIRST COMM.</h3>
-                        </div>
-                        <p class="track-desc">When we first started talking.</p>
-                        <audio controls class="custom-player"><source src="assets/talking.mp3" type="audio/mpeg"></audio>
-                    </div>
-
-                    <div class="music-card glass">
-                        <div class="card-header">
-                            <div class="accent-dot blue"></div>
-                            <h3>[02] FIRST MEETING</h3>
-                        </div>
-                        <p class="track-desc">When we finally met.</p>
-                        <audio controls class="custom-player"><source src="assets/meeting.mp3" type="audio/mpeg"></audio>
-                    </div>
-
-                    <div class="music-card glass">
-                        <div class="card-header">
-                            <div class="accent-dot purple"></div>
-                            <h3>[03] THE PRESENT</h3>
-                        </div>
-                        <p class="track-desc">What I'm listening to right now.</p>
-                        <audio controls class="custom-player"><source src="assets/current.mp3" type="audio/mpeg"></audio>
-                    </div>
-
-                    <div class="music-card glass">
-                        <div class="card-header">
-                            <div class="accent-dot maroon"></div>
-                            <h3>[04] OUR HORIZON</h3>
-                        </div>
-                        <p class="track-desc">Where I hope we go next.</p>
-                        <audio controls class="custom-player"><source src="assets/future.mp3" type="audio/mpeg"></audio>
-                    </div>
-                </div>
-            </div>
-
-            <div class="character-side">
-                <img src="assets/3d-girl-brown.png" alt="Character" class="giant-character">
-                <div class="pp-watermark">PP</div>
-            </div>
-
-        </div>
+    <div class="audiobar">
+      <button id="playBtn" aria-label="Play or pause song">⏸</button>
+      <span id="songState">♪ playing</span>
     </div>
+    <button id="closeBtn" class="close">Continue</button>
+  </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
-    <script>
-        function unlock() {
-            const pass = document.getElementById('passInput').value;
-            if (pass.toLowerCase() === "idiotsandwich") { 
-                document.getElementById('lock-screen').style.opacity = '0';
-                setTimeout(() => {
-                    document.getElementById('lock-screen').style.display = 'none';
-                    document.getElementById('main-content').style.display = 'block';
-                    initParticles(); 
-                }, 500);
-            } else {
-                alert("ACCESS DENIED");
-            }
-        }
+<!-- FINALE -->
+<div id="finale" class="hidden">
+  <div class="finale-card">
+    <h2 id="finalTitle"></h2>
+    <p id="finalMsg"></p>
+    <p class="sig" id="finalSig"></p>
+    <button id="finaleClose" class="close">Back to the tree</button>
+  </div>
+</div>
 
-        function initParticles() {
-            particlesJS("particles-js", {
-                "particles": {
-                    "number": { "value": 40, "density": { "enable": true, "value_area": 800 } },
-                    "color": { "value": ["#a0f0d0", "#b085f0", "#a2d2ff"] },
-                    "shape": { "type": "circle" },
-                    "opacity": { "value": 0.2, "random": true },
-                    "size": { "value": 3, "random": true },
-                    "line_linked": { "enable": false },
-                    "move": { "enable": true, "speed": 0.4, "direction": "none", "random": true, "out_mode": "out" }
-                }
-            });
-        }
-    </script>
+<script src="content.js"></script>
+<script type="module" src="script.js"></script>
 </body>
 </html>
