@@ -92,6 +92,78 @@ function box(w, h, d, mat, x, y, z, parent, shadow = true) {
   m.castShadow = shadow; m.receiveShadow = true; parent.add(m); return m;
 }
 
+
+/* ====================== ambient sound (generated in the browser) ====================== */
+const Amb = (() => {
+  let ctx, master, music, started = false, ducked = false, muted = false;
+  try { muted = localStorage.getItem("xmas-muted") === "1"; } catch (e) {}
+  const F = { C3: 130.81, G2: 98, F2: 87.31, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46 };
+  // "Silent Night" (public domain), 6/8 — [note, length in eighth-notes]
+  const TUNE = [["G4",3],["A4",1],["G4",2],["E4",6],["G4",3],["A4",1],["G4",2],["E4",6],["D5",4],["D5",2],["B4",6],["C5",4],["C5",2],["G4",6],
+    ["A4",4],["A4",2],["C5",3],["B4",1],["A4",2],["G4",3],["A4",1],["G4",2],["E4",6],["A4",4],["A4",2],["C5",3],["B4",1],["A4",2],["G4",3],["A4",1],["G4",2],["E4",6],
+    ["D5",4],["D5",2],["F5",3],["D5",1],["B4",2],["C5",6],["E5",6],["C5",3],["G4",2],["E4",1],["G4",3],["F4",1],["D4",2],["C4",6]];
+  const BASS = ["C3","C3","C3","C3","G2","G2","C3","C3","F2","F2","C3","C3","F2","F2","C3","C3","G2","G2","C3","C3","C3","G2","C3"];
+  const EIGHTH = .46;
+  function noise(sec) { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
+  function bell(freq, t, dur, vol) {
+    for (const [mul, g] of [[1, 1], [2, .28], [3.01, .1]]) {
+      const o = ctx.createOscillator(), e = ctx.createGain(); o.type = mul === 1 ? "triangle" : "sine"; o.frequency.value = freq * mul;
+      e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol * g, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      o.connect(e); e.connect(music); o.start(t); o.stop(t + dur + .05);
+    }
+  }
+  function pad(freq, t, dur) {
+    const o = ctx.createOscillator(), e = ctx.createGain(); o.type = "sine"; o.frequency.value = freq;
+    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(.09, t + .5); e.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(e); e.connect(music); o.start(t); o.stop(t + dur + .05);
+  }
+  function playSong() {
+    if (!ctx) return;
+    let t = ctx.currentTime + .3, bar = 0, acc = 0;
+    for (const [n, len] of TUNE) {
+      if (acc % 6 === 0) { pad(F[BASS[bar]], t, 6 * EIGHTH + .4); bar++; }
+      bell(F[n], t, Math.max(.9, len * EIGHTH * 1.4), .16); t += len * EIGHTH; acc += len;
+    }
+    setTimeout(playSong, (t - ctx.currentTime + 7) * 1000);   // pause, then repeat
+  }
+  function crackle(fire) {
+    const buf = noise(.08);
+    (function pop() {
+      if (ctx.state === "running") {
+        const n = Math.random() < .25 ? 3 : 1;
+        for (let k = 0; k < n; k++) {
+          const t = ctx.currentTime + k * Math.random() * .12, s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), e = ctx.createGain();
+          s.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 1200 + Math.random() * 4500; bp.Q.value = .8;
+          e.gain.setValueAtTime(Math.random() * .5 + .12, t); e.gain.exponentialRampToValueAtTime(.001, t + .02 + Math.random() * .06);
+          s.connect(bp); bp.connect(e); e.connect(fire); s.start(t);
+        }
+      }
+      setTimeout(pop, 70 + Math.random() * 650);
+    })();
+  }
+  function start() {
+    if (started) { if (ctx.state === "suspended") ctx.resume(); return; }
+    started = true;
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
+    music = ctx.createGain(); music.gain.value = .55; music.connect(master);
+    const dly = ctx.createDelay(); dly.delayTime.value = .33; const fb = ctx.createGain(); fb.gain.value = .4; const wet = ctx.createGain(); wet.gain.value = .4;
+    music.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(master);
+    const fire = ctx.createGain(); fire.gain.value = .5; fire.connect(master);
+    const rum = ctx.createBufferSource(); rum.buffer = noise(3); rum.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 340; const rg = ctx.createGain(); rg.gain.value = .16;
+    rum.connect(lp); lp.connect(rg); rg.connect(fire); rum.start();
+    crackle(fire); playSong();
+  }
+  function setMuted(m) { muted = m; try { localStorage.setItem("xmas-muted", m ? "1" : "0"); } catch (e) {} if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .15); }
+  function duck(d) { if (d === ducked || !music) return; ducked = d; music.gain.setTargetAtTime(d ? .05 : .55, ctx.currentTime, .4); }
+  return { start, setMuted, duck, get muted() { return muted; } };
+})();
+const soundBtn = $("soundBtn"), setSoundIcon = () => { soundBtn.textContent = Amb.muted ? "🔇" : "🔊"; };
+setSoundIcon();
+soundBtn.addEventListener("click", (e) => { e.stopPropagation(); Amb.start(); Amb.setMuted(!Amb.muted); setSoundIcon(); });
+["pointerdown", "touchend", "click", "keydown"].forEach((ev) => addEventListener(ev, () => Amb.start(), { once: false, passive: true }));
+
 /* ====================== world state ====================== */
 const ROOM = { x0: -7, x1: 7, z0: -7, z1: 5, h: 6.5 };
 const TREE_POS = new THREE.Vector3(1.2, 0, -3.2), TREE_S = .62;
@@ -522,6 +594,7 @@ function frame() {
     if (o.marker.visible) { o.marker.position.y = o.marker.userData.baseY + Math.sin(t * 2 + o.idx) * .07; o.marker.scale.setScalar(.6 * (hoverIdx === o.idx ? 1.25 : 1)); }
     if (o.opened) o.glow.scale.setScalar(1.5 + Math.sin(t * 2 + o.idx) * .13);
   }
+  Amb.duck(!!audio.src && !audio.paused && !audio.ended);
   for (const A of [him, her]) if (A && A.pose && A.pose.hipY === SIT_Y) A.torso.rotation.x = -.04 + Math.sin(t * 1.6 + (A === her ? 1 : 0)) * .012;
   if (him) him.head.rotation.x = talking ? Math.sin(t * 9) * .06 + .03 : Math.sin(t * .7) * .02;
   for (let i = bursts.length - 1; i >= 0; i--) {

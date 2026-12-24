@@ -72,3 +72,5 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
 .finale-card h2{font-size:clamp(2.4rem,9vw,3.4rem)}
 .finale-card p{margin-top:14px;line-height:1.7;white-space:pre-line}
 .finale-card .sig{font-family:'Great Vibes',cursive;font-size:2rem;color:var(--gold)}
+
+#soundBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff33;background:#0b123099;color:#fff;font-size:1.15rem;cursor:pointer;backdrop-filter:blur(4px)}
