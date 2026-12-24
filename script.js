@@ -126,21 +126,6 @@ const Amb = (() => {
     }
     setTimeout(playSong, (t - ctx.currentTime + 7) * 1000);   // pause, then repeat
   }
-  function crackle(fire) {
-    const buf = noise(.08);
-    (function pop() {
-      if (ctx.state === "running") {
-        const n = Math.random() < .25 ? 3 : 1;
-        for (let k = 0; k < n; k++) {
-          const t = ctx.currentTime + k * Math.random() * .12, s = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), e = ctx.createGain();
-          s.buffer = buf; bp.type = "bandpass"; bp.frequency.value = 1200 + Math.random() * 4500; bp.Q.value = .8;
-          e.gain.setValueAtTime(Math.random() * .5 + .12, t); e.gain.exponentialRampToValueAtTime(.001, t + .02 + Math.random() * .06);
-          s.connect(bp); bp.connect(e); e.connect(fire); s.start(t);
-        }
-      }
-      setTimeout(pop, 70 + Math.random() * 650);
-    })();
-  }
   function start() {
     if (started) { if (ctx.state === "suspended") ctx.resume(); return; }
     started = true;
@@ -149,11 +134,7 @@ const Amb = (() => {
     music = ctx.createGain(); music.gain.value = .55; music.connect(master);
     const dly = ctx.createDelay(); dly.delayTime.value = .33; const fb = ctx.createGain(); fb.gain.value = .4; const wet = ctx.createGain(); wet.gain.value = .4;
     music.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(master);
-    const fire = ctx.createGain(); fire.gain.value = .5; fire.connect(master);
-    const rum = ctx.createBufferSource(); rum.buffer = noise(3); rum.loop = true;
-    const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 340; const rg = ctx.createGain(); rg.gain.value = .16;
-    rum.connect(lp); lp.connect(rg); rg.connect(fire); rum.start();
-    crackle(fire); playSong();
+    playSong();
   }
   function setMuted(m) { muted = m; try { localStorage.setItem("xmas-muted", m ? "1" : "0"); } catch (e) {} if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .15); }
   function duck(d) { if (d === ducked || !music) return; ducked = d; music.gain.setTargetAtTime(d ? .05 : .55, ctx.currentTime, .4); }
