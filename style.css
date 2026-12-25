@@ -83,3 +83,5 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
 .date{font-size:.8rem;color:#a9606a;letter-spacing:.06em;margin-top:2px}
 .date:empty{display:none}
 .finale-card{max-height:62vh;overflow-y:auto}
+.card{max-height:58vh;overflow-y:auto}
+#main header{padding-left:52px;padding-right:52px}
