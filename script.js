@@ -703,7 +703,7 @@ function burst(pos) {
 }
 
 /* ====================== the gift sequence ====================== */
-const audio = new Audio(); audio.preload = "auto";
+const audio = window.__audio = new Audio(); audio.preload = "auto";
 /* ---- songs: an mp3 file (g.song) or a YouTube video (g.youtube, optional g.start in seconds) ---- */
 const yt = window.__yt = { player: null, ready: null, playing: false, mode: "a", failTimer: 0 };
 const ytId = (v) => { const m = String(v || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/) || String(v || "").match(/^([\w-]{11})$/); return m ? m[1] : null; };
