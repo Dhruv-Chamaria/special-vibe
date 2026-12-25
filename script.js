@@ -718,10 +718,33 @@ function loadYT() {
   });
   return yt.ready;
 }
-const songPlaying = () => (yt.mode === "y" ? yt.playing : !!audio.src && !audio.paused && !audio.ended);
-function songStop() { audio.pause(); clearTimeout(yt.failTimer); if (yt.player && yt.player.pauseVideo) try { yt.player.pauseVideo(); } catch (e) {} yt.playing = false; }
+/* ---- Spotify embed (used for songs YouTube won't let us play): she taps play inside the embed ---- */
+const sp = { ctrl: null, ready: null, playing: false };
+function loadSpotify() {
+  if (sp.ready) return sp.ready;
+  sp.ready = new Promise((res) => {
+    window.onSpotifyIframeApiReady = (API) => { sp.api = API; res(true); };
+    const t = document.createElement("script"); t.src = "https://open.spotify.com/embed/iframe-api/v1"; t.async = true; t.onerror = () => res(false); document.head.appendChild(t);
+  });
+  return sp.ready;
+}
+function spotShow(id) {
+  $("spotWrap").classList.remove("hidden");
+  loadSpotify().then((ok) => {
+    if (!ok) { $("spotWrap").innerHTML = '<a class="songlink" target="_blank" rel="noopener" href="https://open.spotify.com/track/' + id + '">Open on Spotify ↗</a>'; return; }
+    const uri = "spotify:track:" + id;
+    if (sp.ctrl) { sp.ctrl.loadUri(uri); return; }
+    sp.api.createController($("spotHost"), { uri, width: "100%", height: 80, theme: "dark" }, (c) => {
+      sp.ctrl = c; c.addListener("playback_update", (e) => { sp.playing = !!(e.data && !e.data.isPaused); });
+      sp.pending = null;
+    });
+  });
+}
+const songPlaying = () => (yt.mode === "s" ? sp.playing : yt.mode === "y" ? yt.playing : !!audio.src && !audio.paused && !audio.ended);
+function songStop() { audio.pause(); sp.playing = false; if (sp.ctrl) try { sp.ctrl.pause(); } catch (e) {} $("spotWrap").classList.add("hidden"); clearTimeout(yt.failTimer); if (yt.player && yt.player.pauseVideo) try { yt.player.pauseVideo(); } catch (e) {} yt.playing = false; }
 function songStart(g) {
   songStop(); $("songLink").classList.add("hidden"); yt.cur = ytId(g.youtube); yt.err = null;
+  if (g.spotify) { yt.mode = "s"; spotShow(g.spotify); return; }
   const plist = String(g.youtube || "").match(/[?&]list=([\w-]+)/);
   if (g.youtube && (ytId(g.youtube) || plist)) {
     yt.mode = "y"; setSongUI(true, "♪ loading…");
@@ -754,7 +777,7 @@ async function openGift(i) {
   const replay = opened.has(i), portrait = innerWidth < innerHeight;
 
   // the song starts on the tap (browsers only allow audio from a tap)
-  songStart(g); $("playBtn").parentElement.classList.toggle("hidden", !(g.song || g.youtube));
+  songStart(g); $("playBtn").parentElement.classList.toggle("hidden", !!g.spotify || !(g.song || g.youtube));
   $("cardWho").textContent = "💬 " + C.fromName + " says"; $("cardTitle").textContent = g.title || ""; $("cardDate").textContent = g.date || "";
   $("msgShown").textContent = ""; $("msgRest").textContent = g.message || "";
   const img = $("cardImg"), ph = $("cardPlaceholder"); img.classList.remove("hidden"); ph.classList.add("hidden");
