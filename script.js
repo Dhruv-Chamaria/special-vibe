@@ -324,11 +324,14 @@ function revealBonus() {
 /* ====================== photo frames on the walls ====================== */
 const frames = new Map(); let frameSlots = null, heartTex = null;
 function buildSlots() {
-  const zsR = [-5.4, -3.7, -2.0, -.3, 1.4, 3.1], zsL = [-5.4, -3.7, -2.0, -.3, 1.4], right = [], left = [], back = [];
-  for (const y of [3.3, 4.9]) { for (const z of zsR) right.push({ p: new THREE.Vector3(ROOM.x1 - .06, y, z), r: -Math.PI / 2 }); for (const z of zsL) left.push({ p: new THREE.Vector3(ROOM.x0 + .06, y, z), r: Math.PI / 2 }); }
-  for (const y of [3.3, 4.9]) for (const x of [-6.2, -5.15]) back.push({ p: new THREE.Vector3(x, y, ROOM.z0 + .06), r: 0 });
-  const order = []; for (let k = 0; k < 10; k++) { order.push(right[k]); order.push(left[k]); } order.push(right[10], right[11]);
-  return order.concat(back);
+  // two even rows on the left and right walls, filled back-to-front, alternating walls
+  const out = [], ys = [4.7, 3.25];
+  for (let c = 0; c < 7; c++) for (let r = 0; r < 2; r++) {
+    const z = -5.9 + c * 1.6;
+    out.push({ p: new THREE.Vector3(ROOM.x1 - .06, ys[r], z), r: -Math.PI / 2 });
+    out.push({ p: new THREE.Vector3(ROOM.x0 + .06, ys[r], z), r: Math.PI / 2 });
+  }
+  return out;
 }
 function loadFramePhoto(url, mat) {
   const img = new Image();
