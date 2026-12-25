@@ -152,7 +152,7 @@ const Amb = (() => {
 const soundBtn = $("soundBtn"), setSoundIcon = () => { soundBtn.textContent = Amb.muted ? "🔇" : "🔊"; };
 setSoundIcon();
 soundBtn.addEventListener("click", (e) => { e.stopPropagation(); Amb.start(); Amb.setMuted(!Amb.muted); setSoundIcon(); });
-["pointerdown", "touchend", "click", "keydown"].forEach((ev) => addEventListener(ev, () => Amb.start(), { once: false, passive: true }));
+["pointerdown", "touchend", "click", "keydown"].forEach((ev) => addEventListener(ev, () => { Amb.start(); if (G.some((x) => x.youtube)) loadYT(); }, { once: false, passive: true }));
 
 
 /* ====================== open-in-order rule ====================== */
@@ -674,7 +674,7 @@ function frame() {
     }
     if (o.opened) o.glow.scale.setScalar(1.5 + Math.sin(t * 2 + o.idx) * .13);
   }
-  Amb.duck(!!audio.src && !audio.paused && !audio.ended);
+  Amb.duck(songPlaying());
   for (const A of [him, her]) if (A && A.pose && A.pose.hipY === SIT_Y) A.torso.rotation.x = -.04 + Math.sin(t * 1.6 + (A === her ? 1 : 0)) * .012;
   if (him) him.head.rotation.x = talking ? Math.sin(t * 9) * .06 + .03 : Math.sin(t * .7) * .02;
   for (let i = bursts.length - 1; i >= 0; i--) {
@@ -704,6 +704,36 @@ function burst(pos) {
 
 /* ====================== the gift sequence ====================== */
 const audio = new Audio(); audio.preload = "auto";
+/* ---- songs: an mp3 file (g.song) or a YouTube video (g.youtube, optional g.start in seconds) ---- */
+const yt = { player: null, ready: null, playing: false, mode: "a", failTimer: 0 };
+const ytId = (v) => { const m = String(v || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/) || String(v || "").match(/^([\w-]{11})$/); return m ? m[1] : null; };
+function setSongUI(playing, text) { $("playBtn").textContent = playing ? "⏸" : "▶"; $("songState").textContent = text; }
+function loadYT() {
+  if (yt.ready) return yt.ready;
+  yt.ready = new Promise((res) => {
+    window.onYouTubeIframeAPIReady = () => { yt.player = new YT.Player("ytHost", { width: "200", height: "200", playerVars: { playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, origin: location.origin },
+      events: { onReady: () => res(true), onStateChange: (e) => { yt.playing = e.data === 1 || e.data === 3; if (e.data === 1) { clearTimeout(yt.failTimer); setSongUI(true, "♪ playing"); } if (e.data === 2) setSongUI(false, "paused"); if (e.data === 0) setSongUI(false, "play again"); },
+        onError: () => { yt.playing = false; setSongUI(false, "song unavailable"); } } }); };
+    const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; t.onerror = () => res(false); document.head.appendChild(t);
+  });
+  return yt.ready;
+}
+const songPlaying = () => (yt.mode === "y" ? yt.playing : !!audio.src && !audio.paused && !audio.ended);
+function songStop() { audio.pause(); clearTimeout(yt.failTimer); if (yt.player && yt.player.pauseVideo) try { yt.player.pauseVideo(); } catch (e) {} yt.playing = false; }
+function songStart(g) {
+  songStop();
+  if (g.youtube && ytId(g.youtube)) {
+    yt.mode = "y"; setSongUI(true, "♪ loading…");
+    loadYT().then((ok) => { if (!ok || !yt.player.loadVideoById) return setSongUI(false, "needs internet");
+      yt.player.loadVideoById({ videoId: ytId(g.youtube), startSeconds: g.start || 0 });
+      yt.failTimer = setTimeout(() => { if (!yt.playing) setSongUI(false, "tap ▶ for the song"); }, 3500); });
+  } else {
+    yt.mode = "a"; audio.src = g.song || ""; audio.currentTime = 0;
+    const pr = g.song ? audio.play() : null;
+    if (pr && pr.catch) pr.catch(() => setSongUI(false, "tap ▶ for the song"));
+    setSongUI(!!g.song, "♪ playing");
+  }
+}
 let typeToken = 0, lastNew = -1;
 const flyTo = (pos, target, dur) => new Promise((res) => { camTween = { t0: performance.now(), dur, fp: camera.position.clone(), tp: pos, ft: controls.target.clone(), tt: target, done: res }; });
 
@@ -722,10 +752,7 @@ async function openGift(i) {
   const replay = opened.has(i), portrait = innerWidth < innerHeight;
 
   // the song starts on the tap (browsers only allow audio from a tap)
-  audio.pause(); audio.src = g.song || ""; audio.currentTime = 0;
-  const pr = g.song ? audio.play() : null;
-  if (pr && pr.catch) pr.catch(() => { $("songState").textContent = "tap ▶ for the song"; $("playBtn").textContent = "▶"; });
-  $("playBtn").textContent = "⏸"; $("songState").textContent = "♪ playing"; $("playBtn").parentElement.classList.toggle("hidden", !g.song);
+  songStart(g); $("playBtn").parentElement.classList.toggle("hidden", !(g.song || g.youtube));
   $("cardWho").textContent = "💬 " + C.fromName + " says"; $("cardTitle").textContent = g.title || ""; $("cardDate").textContent = g.date || "";
   $("msgShown").textContent = ""; $("msgRest").textContent = g.message || "";
   const img = $("cardImg"), ph = $("cardPlaceholder"); img.classList.remove("hidden"); ph.classList.add("hidden");
@@ -758,7 +785,7 @@ async function openGift(i) {
 
 async function closeModal() {
   if ($("card").classList.contains("hidden")) return;
-  audio.pause(); typeToken++; talking = false;
+  songStop(); typeToken++; talking = false;
   $("modal").classList.add("hidden"); $("card").classList.add("hidden");
   const back = savedView, camBack = flyTo(back.pos, back.tgt, 2600);
   if (lastNew >= 0) { const n = lastNew; lastNew = -1; setTimeout(() => showFrame(n, true), 1500); }
@@ -772,8 +799,8 @@ async function closeModal() {
 }
 $("closeBtn").addEventListener("click", closeModal);
 $("playBtn").addEventListener("click", () => {
-  if (audio.paused) { audio.play().catch(() => {}); $("playBtn").textContent = "⏸"; $("songState").textContent = "♪ playing"; }
-  else { audio.pause(); $("playBtn").textContent = "▶"; $("songState").textContent = "paused"; }
+  if (yt.mode === "y") { if (!yt.player || !yt.player.playVideo) return; if (yt.playing) yt.player.pauseVideo(); else yt.player.playVideo(); return; }
+  if (audio.paused) { audio.play().catch(() => {}); setSongUI(true, "♪ playing"); } else { audio.pause(); setSongUI(false, "paused"); }
 });
 audio.addEventListener("ended", () => { $("playBtn").textContent = "▶"; $("songState").textContent = "play again"; });
 function sparkle() {

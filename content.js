@@ -19,6 +19,7 @@ window.CONFIG = {
 // 25 gifts. For each: photo, song, title, message.
 // Optional extras for any gift:
 //   date:  "March 2023"          -> small line of text on the card
+//   youtube: "https://youtu.be/XXXXXXXXXXX", start: 45  -> play a YouTube song (from second 45) instead of the mp3
 // If a photo or song file is missing, a pretty placeholder / silence is used,
 // so the site never breaks while you fill things in.
 window.GIFTS = [
