@@ -4,8 +4,8 @@
 // =====================================================================
 
 window.CONFIG = {
-  herName: "My love",                 // her name / nickname
-  fromName: "Me",                     // your name, shown at the end
+  herName: "Pritiza",                 // her name / nickname
+  fromName: "Dhruva",                   // your name, shown at the end
   unlockAt: "2026-12-25T00:00:00",    // opens at 12:00 am (her device's local time)
 
   lockedTitle: "Something is waiting for you…",
