@@ -48,7 +48,7 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
 /* MODAL (dialogue card at the bottom, 3D scene stays visible) */
 #modal,#finale{position:fixed;inset:0;z-index:100;display:flex;justify-content:center}
 #modal{align-items:flex-end;padding:0 10px calc(10px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(0deg,#050818aa,#05081800 55%)}
-#finale{align-items:center;padding:16px;overflow-y:auto;background:#050818e6;backdrop-filter:blur(3px)}
+#finale{align-items:flex-end;padding:16px 12px calc(16px + env(safe-area-inset-bottom));overflow-y:auto;background:linear-gradient(0deg,#050818e8,#05081840 45%,#05081800)}
 #modal.hidden,#finale.hidden{display:none}
 .card{pointer-events:auto;width:min(96vw,660px);background:linear-gradient(180deg,#fff9ec,#ffeccb);color:#4a2a14;border-radius:18px;
   padding:14px 16px 16px;text-align:left;box-shadow:0 14px 50px #000b;animation:rise .5s ease-out;position:relative}
@@ -79,3 +79,7 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
   background:linear-gradient(180deg,#fff9ec,#ffeccb);color:#7a1d28;font-weight:600;padding:11px 20px;border-radius:999px;
   box-shadow:0 8px 28px #000a;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
 #toast.show{opacity:1;transform:translate(-50%,0)}
+
+.date{font-size:.8rem;color:#a9606a;letter-spacing:.06em;margin-top:2px}
+.date:empty{display:none}
+.finale-card{max-height:62vh;overflow-y:auto}

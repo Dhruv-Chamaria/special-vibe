@@ -16,7 +16,9 @@ window.CONFIG = {
     "Write your big thank-you message here. This appears after she has opened all 25 gifts.",
 };
 
-// 25 gifts. For each: photo, song, title (optional), message.
+// 25 gifts. For each: photo, song, title, message.
+// Optional extras for any gift:
+//   date:  "March 2023"          -> small line of text on the card
 // If a photo or song file is missing, a pretty placeholder / silence is used,
 // so the site never breaks while you fill things in.
 window.GIFTS = [
@@ -46,3 +48,11 @@ window.GIFTS = [
   { photo: "photos/24.jpg", song: "songs/24.mp3", title: "Gift 24", message: "Message 24 goes here." },
   { photo: "photos/25.jpg", song: "songs/25.mp3", title: "Gift 25", message: "Message 25 goes here." },
 ];
+
+// A 26th golden gift that appears under the tree after she opens gift 25.
+// Put something special here (a photo of a real present, a promise, plans...).
+// To remove it, delete this whole block.
+window.BONUS_GIFT = {
+  photo: "photos/26.jpg", song: "songs/26.mp3", date: "", title: "One more thing…",
+  message: "Your special last message goes here.",
+};

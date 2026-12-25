@@ -7,6 +7,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const C = window.CONFIG, G = window.GIFTS;
+if (window.BONUS_GIFT) G.push({ ...window.BONUS_GIFT, bonus: true });
+const NMAIN = G.filter((g) => !g.bonus).length;
 const $ = (id) => document.getElementById(id);
 const STORE = "xmas-opened-v1";
 const params = new URLSearchParams(location.search);
@@ -61,7 +63,7 @@ let opened = new Set();
 try { opened = new Set(JSON.parse(localStorage.getItem(STORE) || "[]")); } catch (e) {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify([...opened])); } catch (e) {} };
 function updateCounter() {
-  $("openedCount").textContent = opened.size;
+  $("openedCount").textContent = [...opened].filter((i) => i < NMAIN).length; $("totalCount").textContent = NMAIN;
   $("finaleBtn").classList.toggle("hidden", opened.size < G.length);
   $("hint").classList.toggle("hidden", opened.size > 0);
 }
@@ -95,7 +97,7 @@ function box(w, h, d, mat, x, y, z, parent, shadow = true) {
 
 /* ====================== ambient sound (generated in the browser) ====================== */
 const Amb = (() => {
-  let ctx, master, music, started = false, ducked = false, muted = false;
+  let ctx, master, music, sfx, stepBuf, started = false, ducked = false, muted = false;
   try { muted = localStorage.getItem("xmas-muted") === "1"; } catch (e) {}
   const F = { C3: 130.81, G2: 98, F2: 87.31, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, A4: 440, B4: 493.88, C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46 };
   // "Silent Night" (public domain), 6/8 — [note, length in eighth-notes]
@@ -105,11 +107,11 @@ const Amb = (() => {
   const BASS = ["C3","C3","C3","C3","G2","G2","C3","C3","F2","F2","C3","C3","F2","F2","C3","C3","G2","G2","C3","C3","C3","G2","C3"];
   const EIGHTH = .46;
   function noise(sec) { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; }
-  function bell(freq, t, dur, vol) {
+  function bell(freq, t, dur, vol, dest) {
     for (const [mul, g] of [[1, 1], [2, .28], [3.01, .1]]) {
       const o = ctx.createOscillator(), e = ctx.createGain(); o.type = mul === 1 ? "triangle" : "sine"; o.frequency.value = freq * mul;
       e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(vol * g, t + .015); e.gain.exponentialRampToValueAtTime(.0001, t + dur);
-      o.connect(e); e.connect(music); o.start(t); o.stop(t + dur + .05);
+      o.connect(e); e.connect(dest || music); o.start(t); o.stop(t + dur + .05);
     }
   }
   function pad(freq, t, dur) {
@@ -132,13 +134,20 @@ const Amb = (() => {
     ctx = new (window.AudioContext || window.webkitAudioContext)();
     master = ctx.createGain(); master.gain.value = muted ? 0 : 1; master.connect(ctx.destination);
     music = ctx.createGain(); music.gain.value = .55; music.connect(master);
+    sfx = ctx.createGain(); sfx.gain.value = 1; sfx.connect(master); stepBuf = noise(.12);
     const dly = ctx.createDelay(); dly.delayTime.value = .33; const fb = ctx.createGain(); fb.gain.value = .4; const wet = ctx.createGain(); wet.gain.value = .4;
     music.connect(dly); dly.connect(fb); fb.connect(dly); dly.connect(wet); wet.connect(master);
     playSong();
   }
+  function ding() { if (!ctx || ctx.state !== "running") return; const t = ctx.currentTime; [1046.5, 1318.5, 1568].forEach((f, i) => bell(f, t + i * .07, 1.6, .16, sfx)); }
+  function step() {
+    if (!ctx || ctx.state !== "running") return; const t = ctx.currentTime, s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), e = ctx.createGain();
+    s.buffer = stepBuf; lp.type = "lowpass"; lp.frequency.value = 260 + Math.random() * 80; e.gain.setValueAtTime(.22, t); e.gain.exponentialRampToValueAtTime(.001, t + .09);
+    s.connect(lp); lp.connect(e); e.connect(sfx); s.start(t);
+  }
   function setMuted(m) { muted = m; try { localStorage.setItem("xmas-muted", m ? "1" : "0"); } catch (e) {} if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .15); }
   function duck(d) { if (d === ducked || !music) return; ducked = d; music.gain.setTargetAtTime(d ? .05 : .55, ctx.currentTime, .4); }
-  return { start, setMuted, duck, get muted() { return muted; } };
+  return { start, setMuted, duck, ding, step, get muted() { return muted; } };
 })();
 const soundBtn = $("soundBtn"), setSoundIcon = () => { soundBtn.textContent = Amb.muted ? "🔇" : "🔊"; };
 setSoundIcon();
@@ -243,7 +252,7 @@ function numberSprite(n) {
   const g = c.getContext("2d"), gr = g.createRadialGradient(64, 64, 10, 64, 64, 62);
   gr.addColorStop(0, "rgba(255,225,130,.95)"); gr.addColorStop(.62, "rgba(255,200,60,.9)"); gr.addColorStop(1, "rgba(255,200,60,0)");
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = "#4a2000"; g.font = "700 54px Quicksand, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 64, 68);
+  g.fillStyle = "#4a2000"; g.font = "700 54px Quicksand, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 64, n === "★" ? 70 : 68);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, toneMapped: false }));
   s.scale.set(.6, .6, .6); s.renderOrder = 20; return s;
 }
@@ -260,10 +269,10 @@ function paperTexture(a, b, pattern) {
 const PAPERS = [["#b3202c", "#f6e7c1"], ["#14573a", "#e8c35b"], ["#f3efe6", "#b3202c"], ["#1c3f7a", "#e9edf5"], ["#6a2c82", "#f0d98a"], ["#c9a24a", "#7a1822"], ["#a11d4b", "#f7e8ee"], ["#e0e6ee", "#1c3f7a"]];
 const RIBBONS = ["#ffd54a", "#e8e8ee", "#c8323c", "#ffd54a", "#c8323c", "#1d4a8a", "#ffd54a", "#c8323c"];
 
-function makeGift(i, w, h, d) {
-  const [pa, pb] = PAPERS[i % PAPERS.length];
-  const paper = new THREE.MeshStandardMaterial({ map: paperTexture(pa, pb, i % 4), roughness: .55, metalness: .03 });
-  const rib = new THREE.MeshPhysicalMaterial({ color: RIBBONS[i % RIBBONS.length], roughness: .28, metalness: .35, clearcoat: .6 });
+function makeGift(i, w, h, d, bonus) {
+  const [pa, pb] = bonus ? ["#c9a227", "#fff3c4"] : PAPERS[i % PAPERS.length];
+  const paper = new THREE.MeshStandardMaterial({ map: paperTexture(pa, pb, bonus ? 2 : i % 4), roughness: bonus ? .3 : .55, metalness: .03 });
+  const rib = new THREE.MeshPhysicalMaterial({ color: bonus ? "#c8323c" : RIBBONS[i % RIBBONS.length], roughness: .28, metalness: .35, clearcoat: .6 });
   const lidH = Math.min(.2, h * .3), bodyH = h - lidH, rw = Math.min(w, d) * .16;
   const grp = new THREE.Group();
   const mk = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = m.receiveShadow = true; return m; };
@@ -283,7 +292,7 @@ function makeGift(i, w, h, d) {
 function buildGifts() {
   const rings = [{ n: 7, r: 2.7, lo: .1, hi: Math.PI + .6 }, { n: 8, r: 3.9, lo: .2, hi: Math.PI + .55 }, { n: 10, r: 5.1, lo: .3, hi: Math.PI + .45 }];
   let gi = 0; const glowT = glowTexture("255,214,120");
-  for (const ring of rings) for (let k = 0; k < ring.n && gi < G.length; k++, gi++) {
+  for (const ring of rings) for (let k = 0; k < ring.n && gi < NMAIN; k++, gi++) {
     const a = ring.lo + (ring.hi - ring.lo) * (k + .5) / ring.n, r = ring.r + rnd(-.1, .1);
     const w = rnd(.55, .8), h = rnd(.45, .75), d = rnd(.55, .8), o = makeGift(gi, w, h, d);
     o.grp.position.set(TREE_POS.x + Math.cos(a) * r, 0, TREE_POS.z + Math.sin(a) * r); o.grp.rotation.y = rnd(0, 6.283); scene.add(o.grp);
@@ -292,8 +301,83 @@ function buildGifts() {
     const obj = { ...o, marker, glow, idx: gi, w, h, d, lidStart: o.lid.position.clone(), lidEnd: new THREE.Vector3(w * .85, 0, d * .25) };
     giftObjs.push(obj); pickables.push(...o.meshes, marker); if (opened.has(gi)) setOpenedPose(obj);
   }
+  const bi = G.findIndex((x) => x.bonus);
+  if (bi >= 0) {   // the golden extra gift, hidden until gift 25 is opened
+    const w = 1.25, h = 1.05, d = 1.25, o = makeGift(bi, w, h, d, true);
+    o.grp.position.set(TREE_POS.x, 0, 3.4); o.grp.rotation.y = .15; scene.add(o.grp);
+    const marker = numberSprite("★"); marker.position.set(0, h + .65, 0); marker.userData.idx = bi; marker.userData.baseY = h + .65; o.grp.add(marker);
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); glow.scale.set(2.2, 2.2, 1); glow.position.y = h + .1; o.grp.add(glow);
+    const obj = { ...o, marker, glow, idx: bi, w, h, d, bonus: true, lidStart: o.lid.position.clone(), lidEnd: new THREE.Vector3(w * .85, 0, d * .25) };
+    giftObjs.push(obj); pickables.push(...o.meshes, marker);
+    o.grp.visible = mainOpened() >= NMAIN; if (opened.has(bi)) setOpenedPose(obj);
+  }
+  [...opened].forEach((i) => showFrame(i, false));
+}
+const mainOpened = () => [...opened].filter((i) => i < NMAIN).length;
+function revealBonus() {
+  const o = giftObjs.find((x) => x.bonus); if (!o || o.grp.visible) return;
+  o.grp.visible = true; o.grp.scale.setScalar(.01);
+  const wp = o.grp.position.clone(); wp.y += 1; burst(wp); Amb.ding(); showToast("One more gift appeared by the tree 🎁");
+  tween(900, (k) => o.grp.scale.setScalar(.01 + ease(k) * .99 + Math.sin(k * Math.PI) * .12));
+}
+
+/* ====================== photo frames on the walls ====================== */
+const frames = new Map(); let frameSlots = null, heartTex = null;
+function buildSlots() {
+  const zsR = [-5.4, -3.7, -2.0, -.3, 1.4, 3.1], zsL = [-5.4, -3.7, -2.0, -.3, 1.4], right = [], left = [], back = [];
+  for (const y of [3.3, 4.9]) { for (const z of zsR) right.push({ p: new THREE.Vector3(ROOM.x1 - .06, y, z), r: -Math.PI / 2 }); for (const z of zsL) left.push({ p: new THREE.Vector3(ROOM.x0 + .06, y, z), r: Math.PI / 2 }); }
+  for (const y of [3.3, 4.9]) for (const x of [-6.2, -5.15]) back.push({ p: new THREE.Vector3(x, y, ROOM.z0 + .06), r: 0 });
+  const order = []; for (let k = 0; k < 10; k++) { order.push(right[k]); order.push(left[k]); } order.push(right[10], right[11]);
+  return order.concat(back);
+}
+function loadFramePhoto(url, mat) {
+  const img = new Image();
+  img.onload = () => {
+    const W = 512, H = 398, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d");
+    const ar = img.width / img.height, far = W / H; let sw = img.width, sh = img.height, sx = 0, sy = 0;
+    if (ar > far) { sw = img.height * far; sx = (img.width - sw) / 2; } else { sh = img.width / far; sy = (img.height - sh) / 2; }
+    x.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; mat.map = t; mat.needsUpdate = true;
+  };
+  img.src = url;
+}
+function showFrame(i, animate) {
+  if (frames.has(i) || !G[i]) return; if (!frameSlots) frameSlots = buildSlots();
+  const slot = frameSlots[i]; if (!slot) return;
+  if (!heartTex) heartTex = canvasTex(128, 100, (g, w, h) => { const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "#ffd1d8"); gr.addColorStop(1, "#ffe9b8"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.font = "60px serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#e0405a"; g.fillText("♥", w / 2, h / 2 + 4); });
+  const grp = new THREE.Group(); grp.position.copy(slot.p); grp.rotation.y = slot.r;
+  box(1.18, .98, .06, STD(0x5a3a1e, .5), 0, 0, 0, grp, false); box(1.04, .84, .07, STD(0xf4ecd8, .9), 0, 0, .005, grp, false);
+  const mat = new THREE.MeshBasicMaterial({ map: heartTex, color: 0xe6e6e6 });
+  const photo = new THREE.Mesh(new THREE.PlaneGeometry(.9, .7), mat); photo.position.z = .045; grp.add(photo);
+  if (G[i].photo) loadFramePhoto(G[i].photo, mat);
+  scene.add(grp); frames.set(i, grp);
+  if (animate) { grp.scale.setScalar(.01); Amb.ding(); tween(700, (k) => grp.scale.setScalar(.01 + ease(k) * .99 + Math.sin(k * Math.PI) * .15)); }
 }
 function setOpenedPose(o) { o.lid.position.copy(o.lidEnd); o.lid.position.y = 0; o.lid.rotation.set(0, .7, 0); o.marker.visible = false; o.glow.material.opacity = .65; o.opened = true; }
+
+/* ====================== window view: falling snow + fireworks ====================== */
+let winCv, winCtx, winTex, winAcc = 0, finaleActive = false;
+const winStars = Array.from({ length: 70 }, () => ({ x: Math.random() * 256, y: Math.random() * 150, a: .3 + Math.random() * .7 }));
+const winTrees = Array.from({ length: 6 }, (_, i) => ({ x: 20 + i * 44, h: 50 + Math.random() * 40 }));
+const winFlakes = Array.from({ length: 90 }, () => ({ x: Math.random() * 256, y: Math.random() * 256, r: .8 + Math.random() * 1.3, s: 8 + Math.random() * 20, p: Math.random() * 6 }));
+const fireworks = [];
+function drawWindow(dt) {
+  const g = winCtx; if (!g) return;
+  const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#050a22"); gr.addColorStop(1, "#1d2a5c"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+  for (const st of winStars) { g.fillStyle = `rgba(255,255,255,${st.a})`; g.fillRect(st.x, st.y, 1.5, 1.5); }
+  g.fillStyle = "#fff6d6"; g.beginPath(); g.arc(70, 52, 20, 0, 7); g.fill();
+  if (finaleActive && Math.random() < dt * 1.6) fireworks.push({ x: 40 + Math.random() * 180, y: 25 + Math.random() * 95, age: 0, hue: Math.random() * 360, n: 34 });
+  for (let i = fireworks.length - 1; i >= 0; i--) {
+    const f = fireworks[i]; f.age += dt; if (f.age > 1.7) { fireworks.splice(i, 1); continue; }
+    const r = 62 * (1 - Math.exp(-f.age * 2.4)), fade = 1 - f.age / 1.7;
+    for (let k = 0; k < f.n; k++) { const a = k / f.n * 6.283; g.fillStyle = `hsla(${f.hue + (k % 3) * 25},100%,${70 + (k % 2) * 15}%,${fade})`; g.beginPath(); g.arc(f.x + Math.cos(a) * r, f.y + Math.sin(a) * r + f.age * f.age * 16, 1.9, 0, 7); g.fill(); }
+  }
+  g.fillStyle = "#e8eefc"; g.fillRect(0, 205, 256, 51);
+  g.fillStyle = "#0c2a22"; for (const t of winTrees) { g.beginPath(); g.moveTo(t.x, 210); g.lineTo(t.x + 18, 210 - t.h); g.lineTo(t.x + 36, 210); g.fill(); }
+  g.fillStyle = "#fff";
+  for (const f of winFlakes) { f.y += f.s * dt; f.p += dt; f.x += Math.sin(f.p) * dt * 6; if (f.y > 258) { f.y = -3; f.x = Math.random() * 256; } g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill(); }
+  if (winTex) winTex.needsUpdate = true;
+}
 
 /* ====================== room ====================== */
 function buildRoom() {
@@ -334,14 +418,8 @@ function buildRoom() {
   box(.25, .22, D, cream, ROOM.x0 + .12, ROOM.h - .11, cz, scene); box(.25, .22, D, cream, ROOM.x1 - .12, ROOM.h - .11, cz, scene);
   // window
   { const wx = 5.1, wy = 3.7, ww = 2.6, wh = 2.8;
-    const night = canvasTex(256, 256, (g) => {
-      const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#050a22"); gr.addColorStop(1, "#1d2a5c"); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(255,255,255,${rnd(.3, 1)})`; g.fillRect(Math.random() * 256, Math.random() * 150, 1.5, 1.5); }
-      g.fillStyle = "#fff6d6"; g.beginPath(); g.arc(70, 52, 20, 0, 7); g.fill();
-      g.fillStyle = "#e8eefc"; g.fillRect(0, 205, 256, 51);
-      g.fillStyle = "#0c2a22"; for (let i = 0; i < 6; i++) { const x = 20 + i * 44, h = rnd(50, 90); g.beginPath(); g.moveTo(x, 210); g.lineTo(x + 18, 210 - h); g.lineTo(x + 36, 210); g.fill(); }
-      g.fillStyle = "#fff"; for (let i = 0; i < 90; i++) { g.beginPath(); g.arc(Math.random() * 256, Math.random() * 256, rnd(.8, 2), 0, 7); g.fill(); }
-    }); night.wrapS = night.wrapT = THREE.ClampToEdgeWrapping;
+    winCv = document.createElement("canvas"); winCv.width = winCv.height = 256; winCtx = winCv.getContext("2d");
+    const night = new THREE.CanvasTexture(winCv); night.colorSpace = THREE.SRGBColorSpace; winTex = night; drawWindow(0);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), new THREE.MeshBasicMaterial({ map: night, toneMapped: false })); glass.position.set(wx, wy, ROOM.z0 + .13); scene.add(glass);
     const fr = STD(0xf3ecdc, .6); box(ww + .3, .15, .2, fr, wx, wy + wh / 2 + .07, ROOM.z0 + .15, scene); box(ww + .4, .18, .3, fr, wx, wy - wh / 2 - .08, ROOM.z0 + .2, scene);
     box(.15, wh, .2, fr, wx - ww / 2 - .07, wy, ROOM.z0 + .15, scene); box(.15, wh, .2, fr, wx + ww / 2 + .07, wy, ROOM.z0 + .15, scene); box(.08, wh, .12, fr, wx, wy, ROOM.z0 + .16, scene); box(ww, .08, .12, fr, wx, wy, ROOM.z0 + .16, scene);
@@ -457,7 +535,7 @@ const flat = (p) => ({ hipY: p.hipY, thigh: p.thighA ? (p.thighA[0] + p.thighA[1
 
 function route(a, b, ignoreIdx = -1) {
   const obs = [{ x: TREE_POS.x, z: TREE_POS.z, r: 2.0 }];
-  giftObjs.forEach((o) => { if (o.idx !== ignoreIdx) obs.push({ x: o.grp.position.x, z: o.grp.position.z, r: .78 }); });
+  giftObjs.forEach((o) => { if (o.idx !== ignoreIdx && o.grp.visible) obs.push({ x: o.grp.position.x, z: o.grp.position.z, r: .78 }); });
   const pts = [a.clone(), b.clone()];
   for (let iter = 0; iter < 8; iter++) {
     let changed = false;
@@ -492,6 +570,7 @@ function walkPath(pts, speed = 3.3) {
     const p = her.root.position, tgt = pts[i], dx = tgt.x - p.x, dz = tgt.z - p.z, dist = Math.hypot(dx, dz), step = speed * dt;
     her.root.rotation.y += shortAngle(her.root.rotation.y, Math.atan2(dx, dz)) * Math.min(1, dt * 10);
     her.walkPh += dt * speed * 3.1; applyPose(her, walkPose(her.walkPh));
+    const stp = Math.floor(her.walkPh / Math.PI); if (stp !== her.lastStep) { her.lastStep = stp; Amb.step(); }
     if (dist <= step) { p.x = tgt.x; p.z = tgt.z; i++; } else { p.x += dx / dist * step; p.z += dz / dist * step; }
     return false;
   });
@@ -546,10 +625,10 @@ function setupPicking(canvas) {
   const pick = (e) => {
     const r = canvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
     let best = -1, bd = e.pointerType === "mouse" ? 26 : 38;
-    for (const o of giftObjs) { o.grp.getWorldPosition(v); v.y += o.h * .7; v.project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x * .5 + .5) * r.width - px, (-v.y * .5 + .5) * r.height - py); if (d < bd) { bd = d; best = o.idx; } }
+    for (const o of giftObjs) { if (!o.grp.visible) continue; o.grp.getWorldPosition(v); v.y += o.h * .7; v.project(camera); if (v.z > 1) continue; const d = Math.hypot((v.x * .5 + .5) * r.width - px, (-v.y * .5 + .5) * r.height - py); if (d < bd) { bd = d; best = o.idx; } }
     if (best >= 0) return best;
     ptr.set((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1); ray.setFromCamera(ptr, camera);
-    const hit = ray.intersectObjects(pickables, false)[0]; return hit ? hit.object.userData.idx : -1;
+    const hit = ray.intersectObjects(pickables, false).find((h) => giftObjs[h.object.userData.idx] && giftObjs[h.object.userData.idx].grp.visible); return hit ? hit.object.userData.idx : -1;
   };
   canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
   canvas.addEventListener("pointerup", (e) => {
@@ -574,9 +653,11 @@ function frame() {
   controls.update();
   const c = new THREE.Color();
   for (const tw of twinkles) {
-    for (let i = 0; i < tw.N; i++) { const f = .35 + .65 * (.5 + .5 * Math.sin(t * 2.2 + tw.phase[i] * 3)); c.copy(tw.base[i]).multiplyScalar(f * 2.2); tw.mesh.setColorAt(i, c); }
+    for (let i = 0; i < tw.N; i++) { const f = .35 + .65 * (.5 + .5 * Math.sin(t * 2.2 + tw.phase[i] * 3)); c.copy(tw.base[i]).multiplyScalar(f * 2.2 * (finaleActive ? 1.3 : 1)); tw.mesh.setColorAt(i, c); }
     tw.mesh.instanceColor.needsUpdate = true;
   }
+  if (confetti) { const { a, v, N } = confetti; for (let i = 0; i < N; i++) { a[i * 3 + 1] -= v[i] * dt * 1.2; a[i * 3] += Math.sin(t * .8 + i) * dt * .25; if (a[i * 3 + 1] < 0) a[i * 3 + 1] = 6.3; } confetti.pts.geometry.attributes.position.needsUpdate = true; }
+  winAcc += dt; if (winAcc > 1 / 24) { drawWindow(winAcc); winAcc = 0; }
   if (starMesh) { starMesh.rotation.y = t * .8; starMesh.material.emissiveIntensity = 2.2 + Math.sin(t * 2.4) * .5; }
   for (const f of flames) { const u = f.userData; f.position.x = u.bx + Math.sin(t * 5 + u.ph) * .06; f.position.y = .75 + (Math.sin(t * 7 + u.ph) * .5 + .5) * .35; const s = u.s * (1.1 + Math.sin(t * 9 + u.ph * 2) * .25); f.scale.set(s, s * 1.3, 1); f.material.opacity = .65 + Math.sin(t * 11 + u.ph) * .25; }
   if (firelight) firelight.intensity = 52 + Math.sin(t * 13) * 7 + Math.sin(t * 5.3) * 6;
@@ -620,7 +701,7 @@ function burst(pos) {
 
 /* ====================== the gift sequence ====================== */
 const audio = new Audio(); audio.preload = "auto";
-let typeToken = 0;
+let typeToken = 0, lastNew = -1;
 const flyTo = (pos, target, dur) => new Promise((res) => { camTween = { t0: performance.now(), dur, fp: camera.position.clone(), tp: pos, ft: controls.target.clone(), tt: target, done: res }; });
 
 function typeMessage(text) {
@@ -642,7 +723,7 @@ async function openGift(i) {
   const pr = g.song ? audio.play() : null;
   if (pr && pr.catch) pr.catch(() => { $("songState").textContent = "tap ▶ for the song"; $("playBtn").textContent = "▶"; });
   $("playBtn").textContent = "⏸"; $("songState").textContent = "♪ playing"; $("playBtn").parentElement.classList.toggle("hidden", !g.song);
-  $("cardWho").textContent = "💬 " + C.fromName + " says"; $("cardTitle").textContent = g.title || "";
+  $("cardWho").textContent = "💬 " + C.fromName + " says"; $("cardTitle").textContent = g.title || ""; $("cardDate").textContent = g.date || "";
   $("msgShown").textContent = ""; $("msgRest").textContent = g.message || "";
   const img = $("cardImg"), ph = $("cardPlaceholder"); img.classList.remove("hidden"); ph.classList.add("hidden");
   img.onerror = () => { img.classList.add("hidden"); ph.classList.remove("hidden"); }; img.src = g.photo || ""; img.alt = g.title || "Us";
@@ -664,6 +745,7 @@ async function openGift(i) {
   const closeCam = flyTo(new THREE.Vector3(cm.x + px * cd, innerWidth < 700 ? 2.6 : 3.0, cm.z + pz * cd), new THREE.Vector3(cm.x, innerWidth < 700 ? -.5 : 1.35, cm.z), 1100);
   await turnTo(her, face, 450); await poseTo(her, POSE.bend, 550);
   if (!replay) {
+    Amb.ding(); lastNew = i;
     await new Promise((res) => { o.anim = { t0: performance.now(), dur: 900, done: res }; });
     const wp = new THREE.Vector3(); o.grp.getWorldPosition(wp); wp.y += o.h + .2; burst(wp); opened.add(i); save(); updateCounter();
   } else { await wait(500); }
@@ -676,12 +758,14 @@ async function closeModal() {
   audio.pause(); typeToken++; talking = false;
   $("modal").classList.add("hidden"); $("card").classList.add("hidden");
   const back = savedView, camBack = flyTo(back.pos, back.tgt, 2600);
+  if (lastNew >= 0) { const n = lastNew; lastNew = -1; setTimeout(() => showFrame(n, true), 1500); }
   const from = her.root.position.clone(), pts = route(from, STAND_HER);
   await poseTo(her, POSE.stand, 300);
   if (pts.length > 1) await turnTo(her, Math.atan2(pts[1].x - from.x, pts[1].z - from.z), 250);
   await walkPath(pts); await turnTo(her, Math.PI / 2, 350); await sitDown(); await camBack;
   busy = false; controls.enabled = true;
-  if (opened.size === G.length && !finaleShown) { finaleShown = true; showFinale(); }
+  if (mainOpened() >= NMAIN) revealBonus();
+  if (opened.size === G.length && !finaleShown) { finaleShown = true; runFinale(); }
 }
 $("closeBtn").addEventListener("click", closeModal);
 $("playBtn").addEventListener("click", () => {
@@ -701,7 +785,21 @@ function sparkle() {
 
 /* ====================== Finale ====================== */
 let finaleShown = false;
-function showFinale() { $("finalTitle").textContent = C.finalTitle; $("finalMsg").textContent = C.finalMessage; $("finalSig").textContent = "— " + C.fromName; $("finale").classList.remove("hidden"); }
+let confetti = null;
+function startFinaleFx() {
+  if (finaleActive) return; finaleActive = true; bloom.strength = .62;
+  const N = 420, a = new Float32Array(N * 3), col = new Float32Array(N * 3), v = new Float32Array(N), pal = [0xffd54a, 0xff4d4d, 0x69f0ae, 0x40c4ff, 0xffffff, 0xff80ab].map((c) => new THREE.Color(c));
+  for (let i = 0; i < N; i++) { a[i * 3] = rnd(-6.5, 6.5); a[i * 3 + 1] = rnd(0, 6.3); a[i * 3 + 2] = rnd(-6.5, 4.5); v[i] = rnd(.5, 1.6); const c = pal[i % pal.length]; col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: .12, map: glowTexture("255,255,255"), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); pts.frustumCulled = false;
+  scene.add(pts); confetti = { pts, a, v, N };
+}
+async function runFinale() {
+  startFinaleFx(); busy = true; controls.enabled = false; sweepOn = false;
+  await flyTo(new THREE.Vector3(.8, 4.6, baseDist + 1.5), new THREE.Vector3(-.3, 2.2, -1.6), 3400);
+  await wait(1200); controls.enabled = true; busy = false; sweepOn = true; showFinale();
+}
+function showFinale() { startFinaleFx(); $("finalTitle").textContent = C.finalTitle; $("finalMsg").textContent = C.finalMessage; $("finalSig").textContent = "— " + C.fromName; $("finale").classList.remove("hidden"); }
 $("finaleBtn").addEventListener("click", showFinale);
 $("finaleClose").addEventListener("click", () => $("finale").classList.add("hidden"));
 

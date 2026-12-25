@@ -33,7 +33,7 @@
   <header>
     <h1 id="greeting">Merry Christmas</h1>
     <p id="hint">Tap a gift for her to open · drag to look around</p>
-    <p id="counter"><span id="openedCount">0</span> of 25 opened</p>
+    <p id="counter"><span id="openedCount">0</span> of <span id="totalCount">25</span> opened</p>
   </header>
 
   <canvas id="scene"></canvas>
@@ -51,6 +51,7 @@
       <div class="say">
         <div class="who" id="cardWho"></div>
         <h2 id="cardTitle"></h2>
+        <div class="date" id="cardDate"></div>
         <p id="cardMsg"><span id="msgShown"></span><span id="msgRest"></span></p>
       </div>
     </div>
