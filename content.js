@@ -13,7 +13,7 @@ window.CONFIG = {
 
   finalTitle: "Thank you, for everything",
   finalMessage:
-    "Write your big thank-you message here. This appears after she has opened all 25 gifts.",
+    "I couldn't want a better year than this. I would want to live this year again and again with you. Thank you, and well, this is the end of this year. The contract for next year auto-renews.",
 };
 
 // 25 gifts. For each: photo, song, title, message.
@@ -48,11 +48,3 @@ window.GIFTS = [
   { photo: "photos/24.jpg", song: "songs/24.mp3", date: "", title: "You put me first", message: "You are a very emotional person (I love this quality about you). But please be practical at times (I will still love you the same). You put me first in all things. I have never felt so safe with someone. Thank you for making me feel this way." },
   { photo: "photos/25.jpg", song: "songs/25.mp3", date: "", title: "Love you 3000", message: "Well, this is the last message so it's gonna be short. Love you 3000. Love you idiot. Love you dummy. Love you PP. Love you Pritoo. Love you Chotu. Love you hot person. Love you cry baby. Love you goofy person. Love you emotional rollercoaster. Love you overthinker. Love you motu. Love you babe......." },
 ];
-
-// A 26th golden gift that appears under the tree after she opens gift 25.
-// Put something special here (a photo of a real present, a promise, plans...).
-// To remove it, delete this whole block.
-window.BONUS_GIFT = {
-  photo: "photos/26.jpg", song: "songs/26.mp3", date: "", title: "One more thing…",
-  message: "I couldn't want a better year than this. I would want to live this year again and again with you. Thank you, and well, this is the end of this year. The contract for next year auto-renews.",
-};
