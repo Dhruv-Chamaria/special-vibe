@@ -705,7 +705,7 @@ function burst(pos) {
 /* ====================== the gift sequence ====================== */
 const audio = new Audio(); audio.preload = "auto";
 /* ---- songs: an mp3 file (g.song) or a YouTube video (g.youtube, optional g.start in seconds) ---- */
-const yt = { player: null, ready: null, playing: false, mode: "a", failTimer: 0 };
+const yt = window.__yt = { player: null, ready: null, playing: false, mode: "a", failTimer: 0 };
 const ytId = (v) => { const m = String(v || "").match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/) || String(v || "").match(/^([\w-]{11})$/); return m ? m[1] : null; };
 function setSongUI(playing, text) { $("playBtn").textContent = playing ? "⏸" : "▶"; $("songState").textContent = text; }
 function loadYT() {
@@ -713,7 +713,7 @@ function loadYT() {
   yt.ready = new Promise((res) => {
     window.onYouTubeIframeAPIReady = () => { yt.player = new YT.Player("ytHost", { width: "200", height: "200", playerVars: { playsinline: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, origin: location.origin },
       events: { onReady: () => res(true), onStateChange: (e) => { yt.playing = e.data === 1 || e.data === 3; if (e.data === 1) { clearTimeout(yt.failTimer); setSongUI(true, "♪ playing"); } if (e.data === 2) setSongUI(false, "paused"); if (e.data === 0) setSongUI(false, "play again"); },
-        onError: () => { yt.playing = false; setSongUI(false, "song unavailable"); } } }); };
+        onError: (e) => { yt.playing = false; yt.err = e.data; setSongUI(false, "can't play here"); const l = $("songLink"); if (yt.cur) { l.href = "https://music.youtube.com/watch?v=" + yt.cur; l.classList.remove("hidden"); } } } }); };
     const t = document.createElement("script"); t.src = "https://www.youtube.com/iframe_api"; t.onerror = () => res(false); document.head.appendChild(t);
   });
   return yt.ready;
@@ -721,12 +721,14 @@ function loadYT() {
 const songPlaying = () => (yt.mode === "y" ? yt.playing : !!audio.src && !audio.paused && !audio.ended);
 function songStop() { audio.pause(); clearTimeout(yt.failTimer); if (yt.player && yt.player.pauseVideo) try { yt.player.pauseVideo(); } catch (e) {} yt.playing = false; }
 function songStart(g) {
-  songStop();
-  if (g.youtube && ytId(g.youtube)) {
+  songStop(); $("songLink").classList.add("hidden"); yt.cur = ytId(g.youtube); yt.err = null;
+  const plist = String(g.youtube || "").match(/[?&]list=([\w-]+)/);
+  if (g.youtube && (ytId(g.youtube) || plist)) {
     yt.mode = "y"; setSongUI(true, "♪ loading…");
     loadYT().then((ok) => { if (!ok || !yt.player.loadVideoById) return setSongUI(false, "needs internet");
-      yt.player.loadVideoById({ videoId: ytId(g.youtube), startSeconds: g.start || 0 });
-      yt.failTimer = setTimeout(() => { if (!yt.playing) setSongUI(false, "tap ▶ for the song"); }, 3500); });
+      if (ytId(g.youtube)) yt.player.loadVideoById({ videoId: ytId(g.youtube), startSeconds: g.start || 0 });
+      else yt.player.loadPlaylist({ listType: "playlist", list: plist[1], index: 0, startSeconds: g.start || 0 });
+      yt.failTimer = setTimeout(() => { if (!yt.playing && !yt.err) setSongUI(false, "tap ▶ for the song"); }, 3500); });
   } else {
     yt.mode = "a"; audio.src = g.song || ""; audio.currentTime = 0;
     const pr = g.song ? audio.play() : null;

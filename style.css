@@ -85,3 +85,6 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
 .finale-card{max-height:62vh;overflow-y:auto}
 .card{max-height:58vh;overflow-y:auto}
 #main header{padding-left:52px;padding-right:52px}
+
+.songlink{display:inline-block;margin-left:8px;padding:5px 11px;border-radius:999px;background:#c0394f;color:#fff;font-size:.78rem;text-decoration:none;white-space:nowrap}
+.songlink.hidden{display:none}
