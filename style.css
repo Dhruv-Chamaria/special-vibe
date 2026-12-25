@@ -74,3 +74,8 @@ h1,h2{font-family:'Great Vibes',cursive;font-weight:400;color:var(--gold);text-s
 .finale-card .sig{font-family:'Great Vibes',cursive;font-size:2rem;color:var(--gold)}
 
 #soundBtn{position:absolute;top:calc(10px + env(safe-area-inset-top));right:10px;z-index:5;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff33;background:#0b123099;color:#fff;font-size:1.15rem;cursor:pointer;backdrop-filter:blur(4px)}
+
+#toast{position:absolute;left:50%;top:calc(96px + env(safe-area-inset-top));transform:translate(-50%,-10px);z-index:6;max-width:88vw;text-align:center;
+  background:linear-gradient(180deg,#fff9ec,#ffeccb);color:#7a1d28;font-weight:600;padding:11px 20px;border-radius:999px;
+  box-shadow:0 8px 28px #000a;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s}
+#toast.show{opacity:1;transform:translate(-50%,0)}

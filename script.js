@@ -145,6 +145,15 @@ setSoundIcon();
 soundBtn.addEventListener("click", (e) => { e.stopPropagation(); Amb.start(); Amb.setMuted(!Amb.muted); setSoundIcon(); });
 ["pointerdown", "touchend", "click", "keydown"].forEach((ev) => addEventListener(ev, () => Amb.start(), { once: false, passive: true }));
 
+
+/* ====================== open-in-order rule ====================== */
+function nextGiftIndex() { let n = 0; while (n < G.length && opened.has(n)) n++; return n; }
+let toastTimer;
+function showToast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
 /* ====================== world state ====================== */
 const ROOM = { x0: -7, x1: 7, z0: -7, z1: 5, h: 6.5 };
 const TREE_POS = new THREE.Vector3(1.2, 0, -3.2), TREE_S = .62;
@@ -571,8 +580,14 @@ function frame() {
   if (starMesh) { starMesh.rotation.y = t * .8; starMesh.material.emissiveIntensity = 2.2 + Math.sin(t * 2.4) * .5; }
   for (const f of flames) { const u = f.userData; f.position.x = u.bx + Math.sin(t * 5 + u.ph) * .06; f.position.y = .75 + (Math.sin(t * 7 + u.ph) * .5 + .5) * .35; const s = u.s * (1.1 + Math.sin(t * 9 + u.ph * 2) * .25); f.scale.set(s, s * 1.3, 1); f.material.opacity = .65 + Math.sin(t * 11 + u.ph) * .25; }
   if (firelight) firelight.intensity = 52 + Math.sin(t * 13) * 7 + Math.sin(t * 5.3) * 6;
+  const nextIdx = nextGiftIndex();
   for (const o of giftObjs) {
-    if (o.marker.visible) { o.marker.position.y = o.marker.userData.baseY + Math.sin(t * 2 + o.idx) * .07; o.marker.scale.setScalar(.6 * (hoverIdx === o.idx ? 1.25 : 1)); }
+    if (o.marker.visible) {
+      const isNext = o.idx === nextIdx, pulse = isNext ? 1 + Math.sin(t * 4) * .12 : 1;
+      o.marker.position.y = o.marker.userData.baseY + Math.sin(t * 2 + o.idx) * .07;
+      o.marker.scale.setScalar(.6 * (hoverIdx === o.idx ? 1.25 : 1) * (isNext ? 1.3 : 1) * pulse);
+      if (!o.anim) o.marker.material.opacity = isNext ? 1 : .45;
+    }
     if (o.opened) o.glow.scale.setScalar(1.5 + Math.sin(t * 2 + o.idx) * .13);
   }
   Amb.duck(!!audio.src && !audio.paused && !audio.ended);
@@ -618,6 +633,7 @@ function typeMessage(text) {
 
 async function openGift(i) {
   const g = G[i], o = giftObjs[i]; if (!o || busy) return;
+  if (!opened.has(i) && i > nextGiftIndex()) { showToast("Please open gift " + (nextGiftIndex() + 1) + " first 🎁"); return; }
   busy = true; $("scene").classList.remove("pick"); controls.enabled = false;
   const replay = opened.has(i), portrait = innerWidth < innerHeight;
 
