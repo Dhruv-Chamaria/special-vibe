@@ -146,7 +146,7 @@ const Amb = (() => {
     s.connect(lp); lp.connect(e); e.connect(sfx); s.start(t);
   }
   function setMuted(m) { muted = m; try { localStorage.setItem("xmas-muted", m ? "1" : "0"); } catch (e) {} if (master) master.gain.setTargetAtTime(m ? 0 : 1, ctx.currentTime, .15); }
-  function duck(d) { if (d === ducked || !music) return; ducked = d; music.gain.setTargetAtTime(d ? .05 : .55, ctx.currentTime, .4); }
+  function duck(d) { if (d === ducked || !music) return; ducked = d; music.gain.setTargetAtTime(d ? 0 : .55, ctx.currentTime, .3); }
   return { start, setMuted, duck, ding, step, get muted() { return muted; } };
 })();
 const soundBtn = $("soundBtn"), setSoundIcon = () => { soundBtn.textContent = Amb.muted ? "🔇" : "🔊"; };
